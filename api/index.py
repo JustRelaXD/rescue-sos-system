@@ -24,4 +24,6 @@ def index():
     return send_from_directory(ROOT, "index.html")
 
 # Mount the SOS API under /api/*
-handler = DispatcherMiddleware(frontend, {"/api": sos_app})
+# Vercel requires the top-level WSGI app to be named `app` — it won't pick
+# up `handler` unless it's a class.
+app = DispatcherMiddleware(frontend, {"/api": sos_app})
