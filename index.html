@@ -48,7 +48,12 @@
   </div>
 
   <script>
-    const API = '/api';
+    const API = (function () {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('api')) return params.get('api').replace(/\/$/, '');
+      if (window.location.port === '5000') return '';
+      return '/api';
+    })();
 
     async function refresh() {
       try {

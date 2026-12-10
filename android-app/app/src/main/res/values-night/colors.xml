@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#161218</color>
+    <color name="bg_soft">#2A1C24</color>
+    <color name="card">#221C22</color>
+    <color name="stroke">#3D2A33</color>
+    <color name="text">#F6F1F3</color>
+    <color name="muted">#A89AA2</color>
+    <color name="accent">#F43B5C</color>
+    <color name="accent_dim">#B91C3A</color>
+    <color name="sos_glow">#55F43B5C</color>
+    <color name="ok">#4ADE80</color>
+    <color name="warn">#FBBF24</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="wave">#3A2430</color>
+    <color name="protection_tint">#2A1E24</color>
+</resources>

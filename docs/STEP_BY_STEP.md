@@ -2,6 +2,16 @@
 
 Don't skip ahead. Each phase only makes sense once the previous one works.
 
+## Current demo (laptop + Instabox / emulator)
+
+1. `cd backend` then `pip install flask` and `python sos_server.py` — leave it running on port 5000.
+2. Open the SOS Dashboard (`npm run dev` in that repo). On localhost it polls `http://localhost:5000/status` automatically.
+3. Install the Android app. Default backend is `http://10.0.2.2:5000` (emulator / many Linux Android sandboxes talking to the host). If that does not connect, open **Settings** and set the backend to your laptop IP, e.g. `http://192.168.1.42:5000` (no `/sos`).
+4. Turn protection ON, then **hold SOS for 3 seconds** (shake three times also works on a real phone). Tick **Pin SOS to SJEC, Vamanjoor** if the sandbox has no GPS — the live dashboard defaults to Mangalore and dispatches the nearby SJEC drone.
+5. **I'm safe** ends the mission.
+
+The small `index.html` page is still served at `http://localhost:5000/` and can be polished later.
+
 ---
 
 ## PHASE 1 — Get the backend (the "SOS system") running on your laptop
