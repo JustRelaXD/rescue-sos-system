@@ -20,7 +20,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Rescue SOS"
+        android:label="Safe Skies"
         android:theme="@style/Theme.RescueSOS"
         android:usesCleartextTraffic="true">
 
@@ -30,7 +30,8 @@
             android:launchMode="singleTop"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

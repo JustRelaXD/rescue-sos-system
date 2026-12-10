@@ -6,9 +6,12 @@ import java.util.UUID
 object Prefs {
     private const val NAME = "rescue_sos"
 
-    // St. Joseph Engineering College, Vamanjoor, Mangalore
+    // St. Joseph Engineering College, Vamanjoor, Mangalore (manual demo pin)
     const val DEMO_LAT = 12.91080
     const val DEMO_LNG = 74.89868
+    // Instabox Redroid has no GPS — fall back to the sandbox host pin
+    const val INSTABOX_LAT = 48.5839
+    const val INSTABOX_LNG = 7.7455
     const val DEFAULT_BACKEND = "http://10.0.2.2:5000"
 
     fun get(context: Context) =
@@ -23,33 +26,52 @@ object Prefs {
     }
 
     fun displayName(context: Context) =
-        get(context).getString("display_name", "Rescue user") ?: "Rescue user"
+        get(context).getString("display_name", "Safe Skies user") ?: "Safe Skies user"
 
     fun backendBase(context: Context) =
         (get(context).getString("backend_url", DEFAULT_BACKEND) ?: DEFAULT_BACKEND)
             .trim()
             .trimEnd('/')
 
-    fun demoPin(context: Context) = get(context).getBoolean("demo_pin", false)
-
     fun contactName(context: Context) = get(context).getString("contact_name", "") ?: ""
 
     fun contactPhone(context: Context) = get(context).getString("contact_phone", "") ?: ""
 
+    fun contactName2(context: Context) = get(context).getString("contact_name_2", "") ?: ""
+
+    fun contactPhone2(context: Context) = get(context).getString("contact_phone_2", "") ?: ""
+
+    fun notifyContacts(context: Context) = get(context).getBoolean("notify_contacts", true)
+
+    fun notifyPolice(context: Context) = get(context).getBoolean("notify_police", false)
+
+    fun shareLiveLocation(context: Context) = get(context).getBoolean("share_live_location", true)
+
+    fun chatOnDevice(context: Context) = get(context).getBoolean("chat_on_device", true)
+
     fun save(
         context: Context,
         displayName: String,
-        backend: String,
-        demoPin: Boolean,
         contactName: String,
-        contactPhone: String
+        contactPhone: String,
+        contactName2: String,
+        contactPhone2: String,
+        notifyContacts: Boolean,
+        notifyPolice: Boolean,
+        shareLiveLocation: Boolean,
+        chatOnDevice: Boolean
     ) {
         get(context).edit()
-            .putString("display_name", displayName.trim().ifBlank { "Rescue user" })
-            .putString("backend_url", backend.trim().ifBlank { DEFAULT_BACKEND }.trimEnd('/'))
-            .putBoolean("demo_pin", demoPin)
+            .putString("display_name", displayName.trim().ifBlank { "Safe Skies user" })
+            .putBoolean("demo_pin", false)
             .putString("contact_name", contactName.trim())
             .putString("contact_phone", contactPhone.trim())
+            .putString("contact_name_2", contactName2.trim())
+            .putString("contact_phone_2", contactPhone2.trim())
+            .putBoolean("notify_contacts", notifyContacts)
+            .putBoolean("notify_police", notifyPolice)
+            .putBoolean("share_live_location", shareLiveLocation)
+            .putBoolean("chat_on_device", chatOnDevice)
             .apply()
     }
 }

@@ -185,6 +185,8 @@ def receive_sos():
             "latitude": lat,
             "longitude": lon,
             "dispatched_drone": nearest["id"],
+            "notify_contacts": bool(data.get("notify_contacts")),
+            "notify_police": bool(data.get("notify_police")),
             "timestamp": stamp,
         }
         SOS_EVENTS.insert(0, event)

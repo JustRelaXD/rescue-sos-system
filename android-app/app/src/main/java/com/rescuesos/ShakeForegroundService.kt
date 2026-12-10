@@ -43,6 +43,10 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
     private var demoLng = Prefs.DEMO_LNG
     private var contactName: String = ""
     private var contactPhone: String = ""
+    private var contactPhone2: String = ""
+    private var notifyContacts = true
+    private var notifyPolice = false
+    private var shareLiveLocation = true
 
     private var missionActive = false
     private val normalSendIntervalMs = 15000L
@@ -119,6 +123,10 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
         demoLng = intent?.getDoubleExtra("demoLng", demoLng) ?: demoLng
         contactName = intent?.getStringExtra("contactName") ?: contactName
         contactPhone = intent?.getStringExtra("contactPhone") ?: contactPhone
+        contactPhone2 = intent?.getStringExtra("contactPhone2") ?: contactPhone2
+        notifyContacts = intent?.getBooleanExtra("notifyContacts", notifyContacts) ?: notifyContacts
+        notifyPolice = intent?.getBooleanExtra("notifyPolice", notifyPolice) ?: notifyPolice
+        shareLiveLocation = intent?.getBooleanExtra("shareLiveLocation", shareLiveLocation) ?: shareLiveLocation
 
         motionSensor?.let { sensor ->
             sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
@@ -207,6 +215,7 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
     }
 
     private fun sendLocationUpdate(location: Location) {
+        if (!shareLiveLocation && !missionActive) return
         if (locationApiUrl.isBlank()) return
         val lat = if (demoPin) demoLat else location.latitude
         val lon = if (demoPin) demoLng else location.longitude
@@ -270,16 +279,26 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
         Thread {
             try {
                 val location = latestLocation ?: getBestKnownLocation()
-                val useDemo = demoPin || location == null ||
-                    (location.latitude == 0.0 && location.longitude == 0.0)
-                val latitude = if (useDemo) demoLat else location!!.latitude
-                val longitude = if (useDemo) demoLng else location!!.longitude
+                val hasFix = location != null &&
+                    !(location.latitude == 0.0 && location.longitude == 0.0)
+                val latitude = when {
+                    demoPin -> demoLat
+                    hasFix -> location!!.latitude
+                    else -> Prefs.INSTABOX_LAT
+                }
+                val longitude = when {
+                    demoPin -> demoLng
+                    hasFix -> location!!.longitude
+                    else -> Prefs.INSTABOX_LNG
+                }
                 val body = JSONObject()
                     .put("user_id", userId)
                     .put("display_name", displayName.ifBlank { userId })
                     .put("trigger", trigger)
                     .put("latitude", latitude)
                     .put("longitude", longitude)
+                    .put("notify_contacts", notifyContacts)
+                    .put("notify_police", notifyPolice)
                 val (code, responseText) = postJson(sosApiUrl, body)
                 var droneId = "drone"
                 var message = "SOS sent"
@@ -339,18 +358,23 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
     }
 
     private fun maybeSendEmergencySms(latitude: Double, longitude: Double) {
-        if (contactPhone.isBlank()) return
+        if (!notifyContacts) return
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.SEND_SMS)
             != PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
-        try {
-            val body =
-                "SOS from ${displayName.ifBlank { userId }} at https://maps.google.com/?q=$latitude,$longitude"
-            SmsManager.getDefault().sendTextMessage(contactPhone, null, body, null, null)
-        } catch (error: Exception) {
-            android.util.Log.e("ShakeSOS", "SMS failed: ${error.message}")
+        val numbers = listOf(contactPhone, contactPhone2).filter { it.isNotBlank() }
+        if (numbers.isEmpty()) return
+        val policeNote = if (notifyPolice) " Command center asked to alert police." else ""
+        val body =
+            "SOS from ${displayName.ifBlank { userId }} at https://maps.google.com/?q=$latitude,$longitude.$policeNote"
+        numbers.forEach { number ->
+            try {
+                SmsManager.getDefault().sendTextMessage(number, null, body, null, null)
+            } catch (error: Exception) {
+                android.util.Log.e("ShakeSOS", "SMS failed: ${error.message}")
+            }
         }
     }
 
@@ -374,7 +398,7 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Rescue SOS")
+            .setContentTitle("Safe Skies")
             .setContentText("Listening for three shakes")
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setOngoing(true)

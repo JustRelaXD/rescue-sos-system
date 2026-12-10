@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
+    android:fitsSystemWindows="true"
     android:keepScreenOn="true">
 
     <ImageView
@@ -45,12 +46,23 @@
                 android:textStyle="bold" />
 
             <ImageButton
+                android:id="@+id/chatButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginRight="6dp"
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="@string/open_chat"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_chat" />
+
+            <ImageButton
                 android:id="@+id/settingsButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="Settings"
-                android:padding="8dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="@string/settings"
+                android:padding="12dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_gear" />
         </LinearLayout>
@@ -65,7 +77,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="You are safe."
+            android:text="@string/you_are_safe"
             android:textColor="@color/text"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -76,7 +88,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="Stay alert. We’re here to help."
+            android:text="@string/stay_alert"
             android:textColor="@color/muted"
             android:textSize="15sp" />
 
@@ -88,7 +100,7 @@
             android:gravity="center"
             android:text=""
             android:textColor="@color/muted"
-            android:textSize="11sp" />
+            android:textSize="13sp" />
 
         <Space
             android:layout_width="match_parent"
@@ -99,7 +111,10 @@
             android:id="@+id/holdSosHit"
             android:layout_width="220dp"
             android:layout_height="220dp"
-            android:layout_gravity="center_horizontal">
+            android:layout_gravity="center_horizontal"
+            android:clickable="true"
+            android:contentDescription="@string/sos_hold_cd"
+            android:focusable="true">
 
             <View
                 android:layout_width="match_parent"
@@ -139,7 +154,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="Tap and hold for 3 seconds"
+            android:text="@string/tap_and_hold"
             android:textColor="@color/muted"
             android:textSize="14sp" />
 
@@ -152,8 +167,12 @@
             android:id="@+id/toggleButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_protection_card"
+            android:background="@drawable/bg_protection_off"
+            android:clickable="true"
+            android:contentDescription="@string/protection_cd"
+            android:focusable="true"
             android:gravity="center_vertical"
+            android:minHeight="56dp"
             android:orientation="horizontal"
             android:paddingLeft="14dp"
             android:paddingTop="14dp"
@@ -161,17 +180,19 @@
             android:paddingBottom="14dp">
 
             <ImageView
+                android:id="@+id/toggleShield"
                 android:layout_width="28dp"
                 android:layout_height="28dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_shield_check" />
 
             <View
+                android:id="@+id/toggleBar"
                 android:layout_width="2dp"
                 android:layout_height="28dp"
                 android:layout_marginLeft="12dp"
                 android:layout_marginRight="12dp"
-                android:background="@color/accent" />
+                android:background="@color/muted" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -183,7 +204,7 @@
                     android:id="@+id/toggleTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Turn on protection"
+                    android:text="@string/protection_off_title"
                     android:textColor="@color/text"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -193,16 +214,24 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Get real-time safety alerts"
+                    android:text="@string/protection_off_sub"
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_chevron" />
+            <TextView
+                android:id="@+id/protectionBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_badge_off"
+                android:paddingLeft="12dp"
+                android:paddingTop="6dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="6dp"
+                android:text="@string/protection_badge_off"
+                android:textColor="@color/badge_off_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
@@ -216,117 +245,528 @@
                 android:id="@+id/backendChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/bg_chip"
+                android:paddingLeft="12dp"
+                android:paddingTop="8dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="8dp"
                 android:text=""
                 android:textColor="@color/muted"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/gpsChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="10dp"
+                android:background="@drawable/bg_chip"
+                android:paddingLeft="12dp"
+                android:paddingTop="8dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="8dp"
                 android:text=""
                 android:textColor="@color/muted"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
+    </LinearLayout>
 
-        <ScrollView
-            android:id="@+id/settingsScroll"
+    <FrameLayout
+        android:id="@+id/settingsOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <View
+            android:id="@+id/settingsScrim"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="8dp"
-            android:layout_weight="2"
-            android:visibility="gone">
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_scrim"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_settings_sheet"
+            android:clickable="true"
+            android:focusable="true"
+            android:importantForAccessibility="no"
+            android:orientation="vertical"
+            android:padding="20dp">
 
             <LinearLayout
-                android:id="@+id/settingsPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/settings"
+                    android:textColor="@color/text"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/settingsCloseButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_icon_button"
+                    android:contentDescription="@string/close_settings"
+                    android:padding="12dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_close" />
+            </LinearLayout>
+
+            <com.rescuesos.MaxHeightScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:maxHeight="560dp">
+
+                <LinearLayout
+                    android:id="@+id/settingsPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="8dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/section_you"
+                        android:textColor="@color/text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/nameInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_input"
+                        android:hint="@string/your_name"
+                        android:inputType="textPersonName"
+                        android:minHeight="48dp"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/muted"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:text="@string/section_contacts"
+                        android:textColor="@color/text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/contact_one"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/contactNameInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:background="@drawable/bg_input"
+                        android:hint="@string/optional_name"
+                        android:inputType="textPersonName"
+                        android:minHeight="48dp"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/muted"
+                        android:textSize="15sp" />
+
+                    <EditText
+                        android:id="@+id/contactPhoneInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_input"
+                        android:hint="+91…"
+                        android:inputType="phone"
+                        android:minHeight="48dp"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/muted"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/contact_two"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/contactName2Input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:background="@drawable/bg_input"
+                        android:hint="@string/optional_name"
+                        android:inputType="textPersonName"
+                        android:minHeight="48dp"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/muted"
+                        android:textSize="15sp" />
+
+                    <EditText
+                        android:id="@+id/contactPhone2Input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_input"
+                        android:hint="+91…"
+                        android:inputType="phone"
+                        android:minHeight="48dp"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/muted"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:text="@string/section_notify"
+                        android:textColor="@color/text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Switch
+                        android:id="@+id/notifyContactsSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/notify_contacts"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/notify_contacts_hint"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <Switch
+                        android:id="@+id/notifyPoliceSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/notify_police"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/notify_police_hint"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:text="@string/section_privacy"
+                        android:textColor="@color/text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Switch
+                        android:id="@+id/shareLocationSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/share_location"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/share_location_hint"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <Switch
+                        android:id="@+id/chatPrivateSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/chat_private"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/chat_private_hint"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/clearChatButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/btn_outline"
+                        android:minHeight="48dp"
+                        android:text="@string/clear_chat"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text" />
+
+                    <Button
+                        android:id="@+id/saveSettingsButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/btn_outline"
+                        android:minHeight="48dp"
+                        android:text="@string/save"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text" />
+                </LinearLayout>
+            </com.rescuesos.MaxHeightScrollView>
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/chatOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/chat_paper"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="20dp"
+            android:paddingTop="12dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="8dp">
+
+            <View
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:background="@drawable/bg_chat_dot" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="10dp"
+                android:layout_weight="1"
+                android:text="@string/chat_title"
+                android:textColor="@color/chat_sage_deep"
+                android:textSize="18sp"
+                android:textStyle="italic" />
+
+            <ImageButton
+                android:id="@+id/chatCloseButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/close_chat"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_close"
+                android:tint="@color/chat_ink" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/chatBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="20dp"
+            android:layout_marginRight="20dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_chat_banner"
+            android:padding="14dp"
+            android:text="@string/chat_urgent_banner"
+            android:textColor="#5B2C1A"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <ScrollView
+            android:id="@+id/chatScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:paddingLeft="22dp"
+            android:paddingRight="22dp">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingBottom="8dp">
+                android:paddingBottom="12dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Your name"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
-
-                <EditText
-                    android:id="@+id/nameInput"
+                <LinearLayout
+                    android:id="@+id/chatHero"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Name"
-                    android:inputType="textPersonName"
-                    android:textColor="@color/text"
-                    android:textColorHint="@color/muted"
-                    android:textSize="15sp" />
+                    android:orientation="vertical"
+                    android:paddingTop="18dp"
+                    android:paddingBottom="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="Server URL"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/chat_hero"
+                        android:textColor="@color/chat_sage_deep"
+                        android:textSize="28sp"
+                        android:textStyle="italic" />
 
-                <EditText
-                    android:id="@+id/backendInput"
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/chat_hero_sub"
+                        android:textColor="@color/chat_quiet"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/chatMessages"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="http://10.0.2.2:5000"
-                    android:inputType="textUri"
-                    android:textColor="@color/text"
-                    android:textColorHint="@color/muted"
-                    android:textSize="15sp" />
+                    android:orientation="vertical" />
 
-                <CheckBox
-                    android:id="@+id/demoPinCheck"
+                <LinearLayout
+                    android:id="@+id/chatTyping"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Pin SOS to SJEC, Vamanjoor (demo)"
-                    android:textColor="@color/text" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="10dp"
+                    android:visibility="gone">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="Emergency contact"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    <View
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:background="@drawable/bg_chat_dot" />
 
-                <EditText
-                    android:id="@+id/contactNameInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="Optional name"
-                    android:inputType="textPersonName"
-                    android:textColor="@color/text"
-                    android:textColorHint="@color/muted"
-                    android:textSize="15sp" />
-
-                <EditText
-                    android:id="@+id/contactPhoneInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="+91…"
-                    android:inputType="phone"
-                    android:textColor="@color/text"
-                    android:textColorHint="@color/muted"
-                    android:textSize="15sp" />
-
-                <Button
-                    android:id="@+id/saveSettingsButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/btn_outline"
-                    android:text="Save"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="8dp"
+                        android:text="@string/chat_typing"
+                        android:textColor="@color/chat_quiet"
+                        android:textSize="14sp"
+                        android:textStyle="italic" />
+                </LinearLayout>
             </LinearLayout>
         </ScrollView>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/suggestSos"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginRight="8dp"
+                    android:background="@drawable/bg_chat_chip"
+                    android:text="@string/suggest_sos"
+                    android:textAllCaps="false"
+                    android:textColor="@color/chat_sage_deep"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/suggestPosh"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginRight="8dp"
+                    android:background="@drawable/bg_chat_chip"
+                    android:text="@string/suggest_posh"
+                    android:textAllCaps="false"
+                    android:textColor="@color/chat_sage_deep"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/suggestNumbers"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginRight="8dp"
+                    android:background="@drawable/bg_chat_chip"
+                    android:text="@string/suggest_numbers"
+                    android:textAllCaps="false"
+                    android:textColor="@color/chat_sage_deep"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/suggestPrivacy"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chat_chip"
+                    android:text="@string/suggest_privacy"
+                    android:textAllCaps="false"
+                    android:textColor="@color/chat_sage_deep"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/chat_card"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:paddingLeft="16dp"
+            android:paddingTop="12dp"
+            android:paddingRight="16dp"
+            android:paddingBottom="16dp">
+
+            <EditText
+                android:id="@+id/chatInput"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_chat_input"
+                android:hint="@string/chat_hint"
+                android:imeOptions="actionSend"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLines="4"
+                android:minHeight="48dp"
+                android:textColor="@color/chat_ink"
+                android:textColorHint="@color/chat_quiet"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/chatSendButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginLeft="10dp"
+                android:background="@drawable/btn_chat_send"
+                android:minWidth="72dp"
+                android:text="@string/chat_send"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -342,7 +782,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Help is on the way"
+            android:text="@string/help_on_the_way"
             android:textColor="@color/accent"
             android:textSize="26sp"
             android:textStyle="bold" />
@@ -353,7 +793,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="Sending…"
+            android:text="@string/sending"
             android:textColor="@color/text"
             android:textSize="15sp" />
 
@@ -363,7 +803,8 @@
             android:layout_height="52dp"
             android:layout_marginTop="28dp"
             android:background="@drawable/btn_safe"
-            android:text="I'm safe"
+            android:contentDescription="@string/im_safe"
+            android:text="@string/im_safe"
             android:textAllCaps="false"
             android:textColor="@color/on_accent"
             android:textSize="16sp" />

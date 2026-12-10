@@ -14,4 +14,20 @@
     <color name="on_accent">#FFFFFF</color>
     <color name="wave">#3A2430</color>
     <color name="protection_tint">#2A1E24</color>
+    <color name="protection_off_fill">#2A252B</color>
+    <color name="protection_off_stroke">#4A4249</color>
+    <color name="protection_on_fill">#163326</color>
+    <color name="protection_on_stroke">#4ADE80</color>
+    <color name="badge_off_fill">#3A343B</color>
+    <color name="badge_off_text">#C5BDC4</color>
+    <color name="chat_paper">#F6F2EC</color>
+    <color name="chat_ink">#2B2A28</color>
+    <color name="chat_quiet">#6B6660</color>
+    <color name="chat_sage">#4F7A6B</color>
+    <color name="chat_sage_deep">#345A4D</color>
+    <color name="chat_sage_tint">#E7EFEC</color>
+    <color name="chat_card">#FFFDF9</color>
+    <color name="chat_line">#E4DDD0</color>
+    <color name="chat_clay">#A85A3B</color>
+    <color name="chat_clay_tint">#F5E6DE</color>
 </resources>
