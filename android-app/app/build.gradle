@@ -3,16 +3,30 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def localProps = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) {
+    localFile.withInputStream { localProps.load(it) }
+}
+def groqKey = (localProps.getProperty('GROQ_API_KEY') ?: '').replace('\\', '\\\\').replace('"', '\\"')
+def groqModel = (localProps.getProperty('GROQ_MODEL') ?: 'llama-3.1-8b-instant').replace('\\', '\\\\').replace('"', '\\"')
+
 android {
     namespace 'com.rescuesos'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.rescuesos"
+        applicationId "com.safeskies"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 3
+        versionName "1.2"
+        buildConfigField "String", "GROQ_API_KEY", "\"${groqKey}\""
+        buildConfigField "String", "GROQ_MODEL", "\"${groqModel}\""
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {

@@ -366,9 +366,8 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
         }
         val numbers = listOf(contactPhone, contactPhone2).filter { it.isNotBlank() }
         if (numbers.isEmpty()) return
-        val policeNote = if (notifyPolice) " Command center asked to alert police." else ""
         val body =
-            "SOS from ${displayName.ifBlank { userId }} at https://maps.google.com/?q=$latitude,$longitude.$policeNote"
+            "SOS from ${displayName.ifBlank { userId }} at https://maps.google.com/?q=$latitude,$longitude."
         numbers.forEach { number ->
             try {
                 SmsManager.getDefault().sendTextMessage(number, null, body, null, null)

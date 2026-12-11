@@ -10,6 +10,10 @@ Small always-on SOS hub:
 5. POST /reset
 6. GET  /health
 7. GET  /           — small operator page (index.html)
+8. POST /chat       — Groq listener (GROQ_API_KEY on the server, never in the APK)
+9. GET  /chat/<id>/export
+10. DELETE /chat/<id>
+11. POST /chat/<id>/clear
 
 Run:
     pip install -r requirements.txt
@@ -21,7 +25,11 @@ from datetime import datetime, timezone
 import json
 import math
 import os
+import re
 import threading
+import urllib.error
+import urllib.request
+import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE_PATH = os.environ.get(
@@ -86,14 +94,83 @@ def _load():
         print(f"[sos] could not restore state: {exc}")
 
 
+def _load_dotenv():
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.isfile(env_path):
+        return
+    try:
+        with open(env_path, encoding="utf-8") as handle:
+            for raw in handle:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+    except OSError as exc:
+        print(f"[sos] could not read .env: {exc}")
+
+
 _load()
+_load_dotenv()
+
+CHAT_SESSIONS = {}
+GROQ_SYSTEM = (
+    "You are a warm, careful listener for Safe Skies, a private safety support chat "
+    "for people in India dealing with harassment, abuse, intimidation, or feeling unsafe. "
+    "Acknowledge what they actually said. Do not use rigid headers. "
+    "Never claim to be a counsellor, lawyer, police officer, or emergency service. "
+    "If they may be in immediate danger, calmly mention India emergency 112, women helpline 1091, "
+    "and the in-app SOS button. General POSH Act information is okay; do not invent statutes or case outcomes. "
+    "This is not legal advice. Keep replies concise."
+)
+URGENT_KEYS = (
+    "help me", "i'm scared", "im scared", "in danger", "following me",
+    "he's here", "hes here", "attack", "hurt me",
+)
+
+
+def _groq_configured():
+    key = (os.environ.get("GROQ_API_KEY") or "").strip()
+    return bool(key) and "your_groq" not in key.lower() and "xxxx" not in key
+
+
+def _call_groq(messages):
+    key = (os.environ.get("GROQ_API_KEY") or "").strip()
+    if not _groq_configured():
+        return None
+    model = os.environ.get("GROQ_MODEL") or "llama-3.1-8b-instant"
+    payload = json.dumps({
+        "model": model,
+        "messages": messages,
+        "temperature": 0.6,
+        "max_tokens": 900,
+    }).encode("utf-8")
+    request_obj = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=payload,
+        headers={
+            "Authorization": "Bearer " + key,
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request_obj, timeout=25) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    text = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.I).strip()
+    return text
+
+
+def _is_urgent(text):
+    lowered = (text or "").lower()
+    return any(key in lowered for key in URGENT_KEYS)
 
 
 @app.after_request
 def add_cors(response):
     response.headers["Access-Control-Allow-Origin"] = "*"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
     return response
 
 
@@ -107,7 +184,12 @@ def index():
 
 @app.route("/health", methods=["GET"])
 def health():
-    return jsonify({"ok": True, "service": "rescue-sos", "time": _now()})
+    return jsonify({
+        "ok": True,
+        "service": "rescue-sos",
+        "time": _now(),
+        "groq": _groq_configured(),
+    })
 
 
 def distance_km(lat1, lon1, lat2, lon2):
@@ -176,6 +258,7 @@ def receive_sos():
             "drone_id": nearest["id"],
             "status": "en_route",
             "event_id": event_id,
+            "display_name": display_name,
         }
         event = {
             "id": event_id,
@@ -259,8 +342,13 @@ def get_status():
     with _lock:
         active_missions_with_location = []
         for user_id, mission in ACTIVE_MISSIONS.items():
+            event_name = next(
+                (event.get("display_name") for event in SOS_EVENTS if event.get("user_id") == user_id),
+                None,
+            )
             active_missions_with_location.append({
                 "user_id": user_id,
+                "display_name": mission.get("display_name") or event_name or user_id,
                 "drone_id": mission.get("drone_id"),
                 "status": mission.get("status"),
                 "event_id": mission.get("event_id"),
@@ -288,6 +376,74 @@ def reset_demo():
         ACTIVE_MISSIONS.clear()
         _persist()
     return jsonify({"status": "reset"})
+
+
+@app.route("/chat", methods=["POST", "OPTIONS"])
+def chat():
+    if request.method == "OPTIONS":
+        return ("", 204)
+    data = _parse_body()
+    message = str(data.get("message") or "").strip()
+    if not message:
+        return jsonify({"error": "message is required"}), 400
+    session_id = str(data.get("session_id") or uuid.uuid4())
+    with _lock:
+        history = CHAT_SESSIONS.setdefault(session_id, [])
+        history.append({"role": "user", "content": message})
+        turns = list(history[-12:])
+    groq_messages = [{"role": "system", "content": GROQ_SYSTEM}]
+    groq_messages.extend({"role": item["role"], "content": item["content"]} for item in turns)
+    reply = None
+    source = "local"
+    error = None
+    try:
+        reply = _call_groq(groq_messages)
+        if reply:
+            source = "groq"
+    except urllib.error.HTTPError as exc:
+        error = f"groq_http_{exc.code}"
+        print(f"[sos] groq HTTP {exc.code}")
+    except Exception as exc:
+        error = "groq_failed"
+        print(f"[sos] groq failed: {exc}")
+    if reply:
+        with _lock:
+            CHAT_SESSIONS.setdefault(session_id, []).append({"role": "assistant", "content": reply})
+    return jsonify({
+        "session_id": session_id,
+        "reply": reply,
+        "source": source,
+        "urgent": _is_urgent(message),
+        "error": error,
+    })
+
+
+@app.route("/chat/<session_id>/export", methods=["GET", "OPTIONS"])
+def export_chat(session_id):
+    if request.method == "OPTIONS":
+        return ("", 204)
+    with _lock:
+        messages = list(CHAT_SESSIONS.get(session_id) or [])
+    return jsonify({"session_id": session_id, "messages": messages})
+
+
+@app.route("/chat/<session_id>/clear", methods=["POST", "OPTIONS"])
+def clear_chat(session_id):
+    if request.method == "OPTIONS":
+        return ("", 204)
+    with _lock:
+        CHAT_SESSIONS[session_id] = []
+    return jsonify({"cleared": True, "session_id": session_id})
+
+
+@app.route("/chat/<session_id>", methods=["DELETE", "OPTIONS"])
+def delete_chat(session_id):
+    if request.method == "OPTIONS":
+        return ("", 204)
+    with _lock:
+        existed = session_id in CHAT_SESSIONS
+        CHAT_SESSIONS.pop(session_id, None)
+    return jsonify({"deleted": existed, "session_id": session_id})
 
 
 if __name__ == "__main__":

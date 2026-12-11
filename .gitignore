@@ -7,4 +7,5 @@ sos_state.json
 .gradle/
 build/
 local.properties
+groq.properties
 *.Zone.Identifier

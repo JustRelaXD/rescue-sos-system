@@ -11,7 +11,7 @@ object SafetyChat {
         "I'm here to listen. This chat stays on your phone.\n\n" +
             "I can help with SOS, trusted contacts, and general India safety info " +
             "(including the POSH Act). I am not the police, a lawyer, or a counsellor.\n\n" +
-            "If you are in danger now, hold the red SOS button for 2 seconds, " +
+            "If you are in danger now, hold the red SOS button for 1 second, " +
             "or shake the phone three times with protection on."
 
     fun reply(raw: String): String {
@@ -21,14 +21,14 @@ object SafetyChat {
 
         if (isUrgent(text)) {
             return "If you are in danger right now:\n\n" +
-                "• Hold the red SOS button for 2 seconds, or shake three times with protection on.\n" +
+                "• Hold the red SOS button for 1 second, or shake three times with protection on.\n" +
                 "• India emergency: 112. Women helpline: 1091. Domestic abuse: 181.\n\n" +
                 "SOS alerts the command center and can SMS your close contacts if you turned that on in Settings. " +
                 "I cannot call the police from this chat."
         }
         if (matches(q, "sos", "hold", "button", "shake", "how do i", "how to", "protection")) {
             return "Protection listens for three separate shakes in a few seconds. " +
-                "You can also hold SOS for 2 seconds.\n\n" +
+                "You can also hold SOS for 1 second.\n\n" +
                 "Turn protection on from the card at the bottom first. " +
                 "Instabox / emulators usually have no shake sensor — use hold SOS there."
         }
@@ -48,11 +48,8 @@ object SafetyChat {
                 "so the command center can dispatch a drone and (if you enabled it) notify police."
         }
         if (matches(q, "posh", "harass", "workplace", "office", "boss", "committee", "ic ")) {
-            return "The Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013 " +
-                "(POSH Act) covers workplaces in India, including many private offices and educational institutions.\n\n" +
-                "In brief: you can tell Internal Committee (IC) members, a senior, or a trusted person. " +
-                "A written complaint to the IC is usually filed within 3 months (the IC can extend this). " +
-                "This is general information, not legal advice — check India Code or a lawyer for your case.\n\n" +
+            return "I hear you. The Legal information tab has sourced POSH Act notes for what you've described, " +
+                "and Possible next steps has options if you want them — nothing there is required. " +
                 "If you do not feel safe at work right now, use SOS or 112."
         }
         if (matches(q, "privacy", "location", "gps", "data", "chat", "delete")) {
@@ -66,9 +63,13 @@ object SafetyChat {
         if (matches(q, "drone", "dashboard", "command", "dispatch")) {
             return "When SOS is sent, the nearest patrol drone on the dashboard is dispatched to your pin. " +
                 "Mangalore / SJEC is the default city; Instabox and Patiala are in the city switcher.\n\n" +
-                "Hold SOS for 2 seconds after protection is on."
+                "Hold SOS for 1 second after protection is on."
         }
-        if (matches(q, "hello", "hi ", "hey", "thank")) {
+        val greeting = q.trim().trimEnd('!', '.', ',', '?')
+        if (greeting == "hi" || greeting == "hey" || greeting == "hello" ||
+            greeting.startsWith("hi ") || greeting.startsWith("hey ") ||
+            greeting.startsWith("hello") || greeting.startsWith("thank")
+        ) {
             return "Hi. I'm here. You can ask about SOS, contacts, privacy, emergency numbers, or the POSH Act."
         }
         return "I hear you. I can help with:\n" +
@@ -77,7 +78,7 @@ object SafetyChat {
             "• Emergency numbers in India\n" +
             "• General POSH Act information\n" +
             "• Privacy of this chat and your location\n\n" +
-            "If this is an emergency, hold SOS for 2 seconds or call 112. " +
+            "If this is an emergency, hold SOS for 1 second or call 112. " +
             "I am not a counsellor, lawyer, or police officer."
     }
 

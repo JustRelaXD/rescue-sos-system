@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -29,28 +30,25 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
     private var protectionOn = false
     private var holdStartedAt = 0L
-    private var holdSecondsLeft = 2
+    private var holdSecondsLeft = 1
     private var chatSeeded = false
+    private var groqUnavailableNoted = false
+    private var chatSessionId = UUID.randomUUID().toString()
+    private val chatLog = mutableListOf<Pair<Boolean, String>>()
+    private var legalInfo: LegalLibrary.LegalInfo? = null
+    private var actionPlan: List<LegalLibrary.Step> = emptyList()
     private val holdHandler = Handler(Looper.getMainLooper())
     private val holdFireRunnable = Runnable {
-        if (SystemClock.elapsedRealtime() - holdStartedAt >= 1900) {
+        if (SystemClock.elapsedRealtime() - holdStartedAt >= 900) {
             sendManualSos()
             holdHint().text = getString(R.string.tap_and_hold)
-        }
-    }
-    private val holdTickRunnable = object : Runnable {
-        override fun run() {
-            holdSecondsLeft -= 1
-            if (holdSecondsLeft > 0) {
-                holdHint().text = getString(R.string.keep_holding, holdSecondsLeft)
-                holdHandler.postDelayed(this, 1000)
-            }
         }
     }
 
@@ -68,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         if (results.values.all { it }) {
             startProtection()
         } else {
+            status().visibility = View.VISIBLE
             status().text = "Location is needed"
             shakeHint().text = "Allow location to turn protection on."
         }
@@ -80,12 +79,9 @@ class MainActivity : AppCompatActivity() {
                     ShakeForegroundService.ACTION_SOS_RESULT -> {
                         val ok = intent.getBooleanExtra("ok", false)
                         val drone = intent.getStringExtra("droneId") ?: "a drone"
-                        val lat = intent.getDoubleExtra("latitude", 0.0)
-                        val lon = intent.getDoubleExtra("longitude", 0.0)
-                        val message = intent.getStringExtra("message") ?: ""
                         showSosPanel(
-                            if (ok) "$drone is on the way\n%.5f, %.5f\n$message".format(lat, lon)
-                            else "SOS did not reach the server.\n$message"
+                            if (ok) "Command center has your pin. $drone is moving."
+                            else "SOS did not reach the server."
                         )
                     }
                     ShakeForegroundService.ACTION_LOCATION -> {
@@ -119,6 +115,7 @@ class MainActivity : AppCompatActivity() {
         loadSettingsIntoForm()
         pingBackend()
         registerAppReceiver()
+        renderSidePanels()
 
         findViewById<View>(R.id.toggleButton).setOnClickListener {
             if (!protectionOn) requestAndStart() else stopProtection()
@@ -147,13 +144,20 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.suggestPosh).setOnClickListener { sendChat(getString(R.string.suggest_posh)) }
         findViewById<Button>(R.id.suggestNumbers).setOnClickListener { sendChat(getString(R.string.suggest_numbers)) }
         findViewById<Button>(R.id.suggestPrivacy).setOnClickListener { sendChat(getString(R.string.suggest_privacy)) }
-        findViewById<Button>(R.id.clearChatButton).setOnClickListener {
-            findViewById<LinearLayout>(R.id.chatMessages).removeAllViews()
-            findViewById<View>(R.id.chatHero).visibility = View.VISIBLE
-            findViewById<View>(R.id.chatBanner).visibility = View.GONE
-            chatSeeded = false
-            Toast.makeText(this, "Chat cleared", Toast.LENGTH_SHORT).show()
+        findViewById<Button>(R.id.tabChat).setOnClickListener { showChatSection("chat") }
+        findViewById<Button>(R.id.tabLegal).setOnClickListener { showChatSection("legal") }
+        findViewById<Button>(R.id.tabPlan).setOnClickListener { showChatSection("plan") }
+        findViewById<Button>(R.id.tabPrivacy).setOnClickListener { showChatSection("privacy") }
+        findViewById<Button>(R.id.exportChatButton).setOnClickListener { exportConversation() }
+        findViewById<Button>(R.id.clearConversationButton).setOnClickListener { clearCaseDetails() }
+        findViewById<Button>(R.id.clearChatButton).setOnClickListener { resetConversation(delete = false) }
+        findViewById<Button>(R.id.deleteChatButton).setOnClickListener {
+            findViewById<View>(R.id.deleteConfirmRow).visibility = View.VISIBLE
         }
+        findViewById<Button>(R.id.deleteChatNo).setOnClickListener {
+            findViewById<View>(R.id.deleteConfirmRow).visibility = View.GONE
+        }
+        findViewById<Button>(R.id.deleteChatYes).setOnClickListener { resetConversation(delete = true) }
 
         findViewById<Button>(R.id.saveSettingsButton).setOnClickListener {
             Prefs.save(
@@ -181,11 +185,10 @@ class MainActivity : AppCompatActivity() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     holdStartedAt = SystemClock.elapsedRealtime()
-                    holdSecondsLeft = 2
-                    holdHint().text = getString(R.string.keep_holding, 2)
+                    holdSecondsLeft = 1
+                    holdHint().text = getString(R.string.keep_holding, 1)
                     holdHandler.removeCallbacksAndMessages(null)
-                    holdHandler.postDelayed(holdTickRunnable, 1000)
-                    holdHandler.postDelayed(holdFireRunnable, 2000)
+                    holdHandler.postDelayed(holdFireRunnable, 1000)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -234,7 +237,6 @@ class MainActivity : AppCompatActivity() {
     private fun startProtection() {
         ShakeForegroundService.enqueue(this) { putServiceExtras(this) }
         protectionOn = true
-        status().text = "You are protected."
         shakeHint().text = "Shake three times, or hold SOS."
         applyProtectionUi()
     }
@@ -242,8 +244,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopProtection() {
         stopService(Intent(this, ShakeForegroundService::class.java))
         protectionOn = false
-        status().text = "You are safe."
-        shakeHint().text = "Stay alert. We’re here to help."
+        shakeHint().text = getString(R.string.stay_alert)
         applyProtectionUi()
     }
 
@@ -264,6 +265,8 @@ class MainActivity : AppCompatActivity() {
             badge.setTextColor(ContextCompat.getColor(this, android.R.color.white))
             bar.setBackgroundColor(ContextCompat.getColor(this, R.color.ok))
             shield.setColorFilter(ContextCompat.getColor(this, R.color.ok))
+            status().visibility = View.VISIBLE
+            status().text = getString(R.string.you_are_protected)
         } else {
             card.setBackgroundResource(R.drawable.bg_protection_off)
             title.setText(R.string.protection_off_title)
@@ -274,6 +277,7 @@ class MainActivity : AppCompatActivity() {
             badge.setTextColor(ContextCompat.getColor(this, R.color.badge_off_text))
             bar.setBackgroundColor(ContextCompat.getColor(this, R.color.muted))
             shield.clearColorFilter()
+            status().visibility = View.GONE
         }
     }
 
@@ -290,7 +294,7 @@ class MainActivity : AppCompatActivity() {
             startProtection()
         }
         maybeAskSmsPermission()
-        showSosPanel("Sending SOS…")
+        showSosPanel("Sending your location…")
         ShakeForegroundService.enqueue(this) {
             putServiceExtras(this)
             putExtra("triggerSos", true)
@@ -350,12 +354,11 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 findViewById<LinearLayout>(R.id.sosPanel).visibility = View.GONE
                 if (protectionOn) {
-                    status().text = "You are protected."
                     shakeHint().text = "Shake three times, or hold SOS."
                 } else {
-                    status().text = "You are safe."
-                    shakeHint().text = "Stay alert. We’re here to help."
+                    shakeHint().text = getString(R.string.stay_alert)
                 }
+                applyProtectionUi()
                 Toast.makeText(this, "SOS ended", Toast.LENGTH_SHORT).show()
             }
         }.start()
@@ -402,6 +405,26 @@ class MainActivity : AppCompatActivity() {
     private fun openChat() {
         chatOverlay().visibility = View.VISIBLE
         chatSeeded = true
+        showChatSection("chat")
+    }
+
+    private fun showChatSection(section: String) {
+        findViewById<View>(R.id.chatPane).visibility = if (section == "chat") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.legalPane).visibility = if (section == "legal") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.planPane).visibility = if (section == "plan") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.privacyPane).visibility = if (section == "privacy") View.VISIBLE else View.GONE
+        styleTab(R.id.tabChat, section == "chat")
+        styleTab(R.id.tabLegal, section == "legal")
+        styleTab(R.id.tabPlan, section == "plan")
+        styleTab(R.id.tabPrivacy, section == "privacy")
+    }
+
+    private fun styleTab(id: Int, on: Boolean) {
+        val tab = findViewById<Button>(id)
+        tab.setBackgroundResource(if (on) R.drawable.bg_chat_tab_on else R.drawable.bg_chat_tab)
+        tab.setTextColor(
+            ContextCompat.getColor(this, if (on) android.R.color.white else R.color.chat_sage_deep)
+        )
     }
 
     private fun sendChat(preset: String? = null) {
@@ -409,18 +432,126 @@ class MainActivity : AppCompatActivity() {
         val text = preset ?: input.text.toString()
         if (text.isBlank()) return
         if (preset == null) input.setText("")
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(input.windowToken, 0)
+        showChatSection("chat")
         findViewById<View>(R.id.chatHero).visibility = View.GONE
+        val prior = chatLog.toList()
         appendChat(text, fromUser = true)
-        val reply = SafetyChat.reply(text)
         val typing = findViewById<View>(R.id.chatTyping)
         typing.visibility = View.VISIBLE
         scrollChat()
-        holdHandler.postDelayed({
-            typing.visibility = View.GONE
-            appendChat(reply, fromUser = false)
-            findViewById<View>(R.id.chatBanner).visibility =
-                if (SafetyChat.isUrgent(text)) View.VISIBLE else View.GONE
-        }, 450)
+        if (Prefs.chatOnDevice(this)) {
+            holdHandler.postDelayed({
+                finishChatReply(SafetyChat.reply(text), SafetyChat.isUrgent(text))
+            }, 450)
+            return
+        }
+        val session = chatSessionId
+        val watchdog = Runnable {
+            if (findViewById<View>(R.id.chatTyping).visibility == View.VISIBLE) {
+                android.util.Log.w("RescueSOS", "chat watchdog: Groq took too long")
+                finishChatReply(SafetyChat.reply(text), SafetyChat.isUrgent(text))
+            }
+        }
+        holdHandler.postDelayed(watchdog, 14000)
+        Thread {
+            var failReason: String? = null
+            val remote = try {
+                if (ChatClient.groqReady()) {
+                    ChatClient.sendGroq(prior, text)
+                } else {
+                    ChatClient.send(Prefs.backendBase(this), session, text)
+                }
+            } catch (error: Exception) {
+                failReason = error.message ?: error.javaClass.simpleName
+                android.util.Log.w("RescueSOS", "chat failed: $failReason")
+                null
+            }
+            runOnUiThread {
+                holdHandler.removeCallbacks(watchdog)
+                if (findViewById<View>(R.id.chatTyping).visibility != View.VISIBLE) return@runOnUiThread
+                if (failReason != null && !groqUnavailableNoted) {
+                    groqUnavailableNoted = true
+                    val why = if (!ChatClient.groqReady()) "No Groq key in this APK"
+                    else "Chat fallback ($failReason)"
+                    Toast.makeText(this, why, Toast.LENGTH_LONG).show()
+                }
+                if (remote?.sessionId?.isNotBlank() == true) chatSessionId = remote.sessionId
+                val reply = remote?.text?.takeIf { it.isNotBlank() } ?: SafetyChat.reply(text)
+                val urgent = remote?.urgent == true || SafetyChat.isUrgent(text)
+                finishChatReply(reply, urgent, remote)
+            }
+        }.start()
+    }
+
+    private fun finishChatReply(
+        reply: String,
+        urgent: Boolean,
+        remote: ChatClient.Reply? = null
+    ) {
+        findViewById<View>(R.id.chatTyping).visibility = View.GONE
+        appendChat(reply, fromUser = false)
+        findViewById<View>(R.id.chatBanner).visibility = if (urgent) View.VISIBLE else View.GONE
+        updateSidePanels(remote)
+    }
+
+    private fun updateSidePanels(remote: ChatClient.Reply?) {
+        val blob = chatLog.joinToString("\n") { it.second }
+        val topics = LegalLibrary.topicsFrom(blob, remote?.legalTopics.orEmpty())
+        legalInfo = LegalLibrary.retrieve(this, topics)
+        actionPlan = remote?.actionPlan?.takeIf { it.isNotEmpty() } ?: LegalLibrary.defaultPlan()
+        renderSidePanels()
+    }
+
+    private fun renderSidePanels() {
+        LegalLibrary.fillLegal(findViewById(R.id.legalItems), legalInfo)
+        LegalLibrary.fillPlan(findViewById(R.id.planItems), actionPlan)
+    }
+
+    private fun clearCaseDetails() {
+        legalInfo = null
+        actionPlan = emptyList()
+        renderSidePanels()
+        Toast.makeText(this, "Case details cleared", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun resetConversation(delete: Boolean) {
+        findViewById<LinearLayout>(R.id.chatMessages).removeAllViews()
+        findViewById<View>(R.id.chatHero).visibility = View.VISIBLE
+        findViewById<View>(R.id.chatBanner).visibility = View.GONE
+        findViewById<View>(R.id.deleteConfirmRow).visibility = View.GONE
+        chatLog.clear()
+        chatSeeded = false
+        legalInfo = null
+        actionPlan = emptyList()
+        renderSidePanels()
+        val oldSession = chatSessionId
+        chatSessionId = UUID.randomUUID().toString()
+        val base = Prefs.backendBase(this)
+        Thread {
+            try {
+                if (delete) ChatClient.delete(base, oldSession) else ChatClient.clear(base, oldSession)
+            } catch (_: Exception) {
+            }
+        }.start()
+        Toast.makeText(this, if (delete) "Conversation deleted" else "Chat cleared", Toast.LENGTH_SHORT).show()
+        showChatSection("chat")
+    }
+
+    private fun exportConversation() {
+        if (chatLog.isEmpty()) {
+            Toast.makeText(this, "Nothing to export yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val body = chatLog.joinToString("\n\n") { (fromUser, text) ->
+            (if (fromUser) "You: " else "Listener: ") + text
+        }
+        val share = Intent(Intent.ACTION_SEND)
+        share.type = "text/plain"
+        share.putExtra(Intent.EXTRA_SUBJECT, "Safe Skies conversation")
+        share.putExtra(Intent.EXTRA_TEXT, body)
+        startActivity(Intent.createChooser(share, getString(R.string.export_chat)))
     }
 
     private fun appendChat(text: String, fromUser: Boolean) {
@@ -448,6 +579,7 @@ class MainActivity : AppCompatActivity() {
         )
         bubble.setBackgroundResource(if (fromUser) R.drawable.bg_chat_out else R.drawable.bg_chat_in)
         list.addView(bubble)
+        chatLog.add(fromUser to text)
         scrollChat()
     }
 
