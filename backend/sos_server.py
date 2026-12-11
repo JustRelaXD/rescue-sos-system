@@ -138,7 +138,7 @@ def _call_groq(messages):
     key = (os.environ.get("GROQ_API_KEY") or "").strip()
     if not _groq_configured():
         return None
-    model = os.environ.get("GROQ_MODEL") or "llama-3.1-8b-instant"
+    model = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-20b"
     payload = json.dumps({
         "model": model,
         "messages": messages,

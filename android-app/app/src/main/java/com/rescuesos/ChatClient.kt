@@ -27,10 +27,32 @@ object ChatClient {
     fun groqReady(): Boolean = BuildConfig.GROQ_API_KEY.isNotBlank()
 
     fun sendGroq(history: List<Pair<Boolean, String>>, message: String): Reply {
-        val key = BuildConfig.GROQ_API_KEY
+        val key = BuildConfig.GROQ_API_KEY.trim()
         if (key.isBlank()) {
             throw IllegalStateException("no_groq_key")
         }
+        val models = linkedSetOf(
+            BuildConfig.GROQ_MODEL.trim().ifBlank { "openai/gpt-oss-20b" },
+            "openai/gpt-oss-20b"
+        )
+        var lastError = "groq_failed"
+        for (model in models) {
+            try {
+                return requestGroq(key, model, history, message)
+            } catch (error: Exception) {
+                lastError = error.message ?: error.javaClass.simpleName
+                android.util.Log.w("RescueSOS", "Groq $model failed: $lastError")
+            }
+        }
+        throw IllegalStateException(lastError)
+    }
+
+    private fun requestGroq(
+        key: String,
+        model: String,
+        history: List<Pair<Boolean, String>>,
+        message: String
+    ): Reply {
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
         history.takeLast(12).forEach { (fromUser, text) ->
@@ -42,21 +64,21 @@ object ChatClient {
         }
         messages.put(JSONObject().put("role", "user").put("content", message))
         val body = JSONObject()
-            .put("model", BuildConfig.GROQ_MODEL.ifBlank { "llama-3.1-8b-instant" })
+            .put("model", model)
             .put("messages", messages)
             .put("temperature", 0.6)
-            .put("max_tokens", 700)
+            .put("max_tokens", 1600)
         val connection = URL("https://api.groq.com/openai/v1/chat/completions")
             .openConnection() as HttpURLConnection
         connection.requestMethod = "POST"
         connection.setRequestProperty("Authorization", "Bearer $key")
         connection.setRequestProperty("Content-Type", "application/json")
         connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("User-Agent", "SafeSkies/1.2")
-        connection.connectTimeout = 8000
-        connection.readTimeout = 16000
+        connection.setRequestProperty("User-Agent", "SafeSkies/1.3")
+        connection.connectTimeout = 10000
+        connection.readTimeout = 20000
         connection.doOutput = true
-        connection.outputStream.use { it.write(body.toString().toByteArray()) }
+        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = connection.responseCode
         val raw = try {
             (if (code in 200..299) connection.inputStream else connection.errorStream)
@@ -65,14 +87,21 @@ object ChatClient {
             connection.disconnect()
         }
         if (code !in 200..299) {
-            throw IllegalStateException("groq_http_$code")
+            val err = try {
+                JSONObject(raw.ifBlank { "{}" }).optJSONObject("error")?.optString("code")
+            } catch (_: Exception) {
+                ""
+            }
+            throw IllegalStateException(
+                if (err.isNullOrBlank()) "groq_http_$code" else "groq_http_${code}_$err"
+            )
         }
         val json = JSONObject(raw.ifBlank { "{}" })
-        val text = json.optJSONArray("choices")
-            ?.optJSONObject(0)
-            ?.optJSONObject("message")
-            ?.optString("content")
-            .orEmpty()
+        val message = json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+        val text = listOf(
+            message?.optString("content").orEmpty(),
+            message?.optString("reasoning").orEmpty()
+        ).joinToString("\n")
             .replace(Regex("(?is)<think>[\\s\\S]*?</think>"), "")
             .trim()
         if (text.isBlank()) {
