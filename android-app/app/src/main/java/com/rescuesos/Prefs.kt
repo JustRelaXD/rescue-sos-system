@@ -12,7 +12,7 @@ object Prefs {
     // Instabox Redroid has no GPS — fall back to the sandbox host pin
     const val INSTABOX_LAT = 48.5839
     const val INSTABOX_LNG = 7.7455
-    const val DEFAULT_BACKEND = "https://sos-lkt9.eu1.netbird.services"
+    const val DEFAULT_BACKEND = "https://safeskies.eu1.netbird.services"
 
     fun get(context: Context) =
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -30,10 +30,10 @@ object Prefs {
 
     fun backendBase(context: Context): String {
         val stored = (get(context).getString("backend_url", null) ?: "").trim().trimEnd('/')
-        if (stored.contains("10.0.2.2") || stored.contains("172.17.0.1") || stored.isBlank()) {
-            return DEFAULT_BACKEND
+        if (stored != DEFAULT_BACKEND) {
+            get(context).edit().putString("backend_url", DEFAULT_BACKEND).apply()
         }
-        return stored
+        return DEFAULT_BACKEND
     }
 
     fun contactName(context: Context) = get(context).getString("contact_name", "") ?: ""
@@ -50,7 +50,24 @@ object Prefs {
 
     fun shareLiveLocation(context: Context) = get(context).getBoolean("share_live_location", true)
 
-    fun chatOnDevice(context: Context) = get(context).getBoolean("chat_on_device", false)
+    fun groqModel(context: Context) = get(context).getString("groq_model", "").orEmpty()
+
+    fun setGroqModel(context: Context, model: String) {
+        val next = model.trim()
+        if (next.isBlank()) return
+        get(context).edit().putString("groq_model", next).apply()
+    }
+
+    fun addSosEvent(context: Context, line: String) {
+        val next = (sosEvents(context) + line).takeLast(8)
+        get(context).edit().putString("sos_log", next.joinToString("\n")).apply()
+    }
+
+    fun sosEvents(context: Context): List<String> {
+        val raw = get(context).getString("sos_log", "").orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return raw.split('\n').filter { it.isNotBlank() }
+    }
 
     fun save(
         context: Context,
@@ -61,8 +78,7 @@ object Prefs {
         contactPhone2: String,
         notifyContacts: Boolean,
         notifyPolice: Boolean,
-        shareLiveLocation: Boolean,
-        chatOnDevice: Boolean
+        shareLiveLocation: Boolean
     ) {
         get(context).edit()
             .putString("display_name", displayName.trim().ifBlank { "Safe Skies user" })
@@ -75,7 +91,6 @@ object Prefs {
             .putBoolean("notify_contacts", notifyContacts)
             .putBoolean("notify_police", notifyPolice)
             .putBoolean("share_live_location", shareLiveLocation)
-            .putBoolean("chat_on_device", chatOnDevice)
             .apply()
     }
 }

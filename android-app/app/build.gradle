@@ -19,8 +19,8 @@ android {
         applicationId "com.safeskies"
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName "1.3"
+        versionCode 14
+        versionName "2.3"
         buildConfigField "String", "GROQ_API_KEY", "\"${groqKey}\""
         buildConfigField "String", "GROQ_MODEL", "\"${groqModel}\""
     }

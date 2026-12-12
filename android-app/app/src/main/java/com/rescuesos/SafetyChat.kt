@@ -21,13 +21,13 @@ object SafetyChat {
 
         if (isUrgent(text)) {
             return "If you are in danger right now:\n\n" +
-                "• Hold the red SOS button for 1 second, or shake three times with protection on.\n" +
+                "• Hold the red SOS button for 1 second, or shake three times close together with protection on.\n" +
                 "• India emergency: 112. Women helpline: 1091. Domestic abuse: 181.\n\n" +
                 "SOS alerts the command center and can SMS your close contacts if you turned that on in Settings. " +
                 "I cannot call the police from this chat."
         }
         if (matches(q, "sos", "hold", "button", "shake", "how do i", "how to", "protection")) {
-            return "Protection listens for three separate shakes in a few seconds. " +
+            return "Protection listens for three firm shakes close together (about 2 seconds). " +
                 "You can also hold SOS for 1 second.\n\n" +
                 "Turn protection on from the card at the bottom first. " +
                 "Instabox / emulators usually have no shake sensor — use hold SOS there."
@@ -55,7 +55,6 @@ object SafetyChat {
         if (matches(q, "privacy", "location", "gps", "data", "chat", "delete")) {
             return "Privacy controls are in Settings:\n" +
                 "• Share live location — GPS goes to the dashboard only while protection is on.\n" +
-                "• Keep chat on this phone — this conversation is not sent to the server.\n" +
                 "• Clear chat — wipes this screen.\n\n" +
                 "SOS still sends the coordinates needed to dispatch a drone. " +
                 "We do not claim the chat is encrypted end-to-end."

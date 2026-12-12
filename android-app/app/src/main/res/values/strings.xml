@@ -11,6 +11,8 @@
     <string name="protection_on_sub">Listening — tap to stop</string>
     <string name="protection_badge_off">OFF</string>
     <string name="protection_badge_on">ON</string>
+    <string name="section_history">Recent SOS</string>
+    <string name="history_empty">No SOS events yet</string>
     <string name="im_safe">I\'m safe</string>
     <string name="you_are_safe">You are safe.</string>
     <string name="you_are_protected">You are protected.</string>
@@ -37,11 +39,8 @@
     <string name="notify_contacts">Notify close contacts</string>
     <string name="notify_contacts_hint">SMS them your live map pin</string>
     <string name="notify_police">Notify police station</string>
-    <string name="notify_police_hint">Demo toggle only. Does not call, SMS, or notify the police.</string>
     <string name="share_location">Share live location</string>
     <string name="share_location_hint">Send GPS to the dashboard while protection is on</string>
-    <string name="chat_private">Keep support chat on this phone</string>
-    <string name="chat_private_hint">On: replies stay on this phone. Off: this phone talks to Groq directly.</string>
     <string name="tab_chat">Chat</string>
     <string name="tab_legal">Legal information</string>
     <string name="tab_plan">Possible next steps</string>

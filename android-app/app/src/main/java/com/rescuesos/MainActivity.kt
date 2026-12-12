@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
                     ShakeForegroundService.ACTION_SOS_RESULT -> {
                         val ok = intent.getBooleanExtra("ok", false)
                         val drone = intent.getStringExtra("droneId") ?: "a drone"
+                        refreshHistory()
                         showSosPanel(
                             if (ok) "Command center has your pin. $drone is moving."
                             else "SOS did not reach the server."
@@ -87,18 +88,16 @@ class MainActivity : AppCompatActivity() {
                     ShakeForegroundService.ACTION_LOCATION -> {
                         val lat = intent.getDoubleExtra("latitude", 0.0)
                         val lon = intent.getDoubleExtra("longitude", 0.0)
-                        findViewById<TextView>(R.id.locationText).text =
-                            "%.5f, %.5f".format(lat, lon)
-                        gpsChip().text = "GPS ok"
+                        gpsChip().text = "GPS: %.5f, %.5f".format(lat, lon)
                         gpsChip().setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ok))
                     }
                     ShakeForegroundService.ACTION_SHAKE_PROGRESS -> {
                         val count = intent.getIntExtra("count", 0)
                         val needed = intent.getIntExtra("needed", 3)
                         if (count > 0) {
-                            shakeHint().text = "Shake $count of $needed"
+                            shakeHint().text = "Shake $count of $needed — keep going"
                         } else if (protectionOn) {
-                            shakeHint().text = "Shake three times, or hold SOS."
+                            shakeHint().text = "Shake three times close together, or hold SOS."
                         }
                     }
                 }
@@ -122,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<ImageButton>(R.id.settingsButton).setOnClickListener {
+            refreshHistory()
             settingsOverlay().visibility = View.VISIBLE
         }
         findViewById<ImageButton>(R.id.settingsCloseButton).setOnClickListener {
@@ -169,8 +169,7 @@ class MainActivity : AppCompatActivity() {
                 findViewById<EditText>(R.id.contactPhone2Input).text.toString(),
                 findViewById<Switch>(R.id.notifyContactsSwitch).isChecked,
                 findViewById<Switch>(R.id.notifyPoliceSwitch).isChecked,
-                findViewById<Switch>(R.id.shareLocationSwitch).isChecked,
-                findViewById<Switch>(R.id.chatPrivateSwitch).isChecked
+                findViewById<Switch>(R.id.shareLocationSwitch).isChecked
             )
             Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
             pingBackend()
@@ -199,6 +198,11 @@ class MainActivity : AppCompatActivity() {
                 else -> true
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pingBackend()
     }
 
     override fun onDestroy() {
@@ -237,7 +241,7 @@ class MainActivity : AppCompatActivity() {
     private fun startProtection() {
         ShakeForegroundService.enqueue(this) { putServiceExtras(this) }
         protectionOn = true
-        shakeHint().text = "Shake three times, or hold SOS."
+        shakeHint().text = "Shake three times close together, or hold SOS."
         applyProtectionUi()
     }
 
@@ -246,6 +250,12 @@ class MainActivity : AppCompatActivity() {
         protectionOn = false
         shakeHint().text = getString(R.string.stay_alert)
         applyProtectionUi()
+    }
+
+    private fun refreshHistory() {
+        val events = Prefs.sosEvents(this)
+        findViewById<TextView>(R.id.historyText).text =
+            if (events.isEmpty()) getString(R.string.history_empty) else events.asReversed().joinToString("\n")
     }
 
     private fun applyProtectionUi() {
@@ -354,7 +364,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 findViewById<LinearLayout>(R.id.sosPanel).visibility = View.GONE
                 if (protectionOn) {
-                    shakeHint().text = "Shake three times, or hold SOS."
+                    shakeHint().text = "Shake three times close together, or hold SOS."
                 } else {
                     shakeHint().text = getString(R.string.stay_alert)
                 }
@@ -370,8 +380,8 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val ok = try {
                 val connection = URL("$base/health").openConnection() as HttpURLConnection
-                connection.connectTimeout = 2500
-                connection.readTimeout = 2500
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
                 val code = connection.responseCode
                 connection.disconnect()
                 code in 200..299
@@ -399,7 +409,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Switch>(R.id.notifyContactsSwitch).isChecked = Prefs.notifyContacts(this)
         findViewById<Switch>(R.id.notifyPoliceSwitch).isChecked = Prefs.notifyPolice(this)
         findViewById<Switch>(R.id.shareLocationSwitch).isChecked = Prefs.shareLiveLocation(this)
-        findViewById<Switch>(R.id.chatPrivateSwitch).isChecked = Prefs.chatOnDevice(this)
     }
 
     private fun openChat() {
@@ -441,12 +450,6 @@ class MainActivity : AppCompatActivity() {
         val typing = findViewById<View>(R.id.chatTyping)
         typing.visibility = View.VISIBLE
         scrollChat()
-        if (Prefs.chatOnDevice(this)) {
-            holdHandler.postDelayed({
-                finishChatReply(SafetyChat.reply(text), SafetyChat.isUrgent(text))
-            }, 450)
-            return
-        }
         val session = chatSessionId
         val watchdog = Runnable {
             if (findViewById<View>(R.id.chatTyping).visibility == View.VISIBLE) {
@@ -459,7 +462,7 @@ class MainActivity : AppCompatActivity() {
             var failReason: String? = null
             val remote = try {
                 if (ChatClient.groqReady()) {
-                    ChatClient.sendGroq(prior, text)
+                    ChatClient.sendGroq(this, prior, text)
                 } else {
                     ChatClient.send(Prefs.backendBase(this), session, text)
                 }
@@ -478,7 +481,8 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, why, Toast.LENGTH_LONG).show()
                 }
                 if (remote?.sessionId?.isNotBlank() == true) chatSessionId = remote.sessionId
-                val reply = remote?.text?.takeIf { it.isNotBlank() } ?: SafetyChat.reply(text)
+                val reply = remote?.text?.takeIf { it.isNotBlank() && !it.equals("null", true) }
+                    ?: SafetyChat.reply(text)
                 val urgent = remote?.urgent == true || SafetyChat.isUrgent(text)
                 finishChatReply(reply, urgent, remote)
             }

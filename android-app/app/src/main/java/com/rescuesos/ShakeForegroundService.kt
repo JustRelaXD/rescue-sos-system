@@ -17,7 +17,9 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.telephony.SmsManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -57,11 +59,16 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
 
     private val shakeThreshold = 11f
     private val cooldownMs = 280L
-    private val windowMs = 2500L
+    private val windowMs = 1800L
     private val requiredShakeCount = 3
     private val recentShakeTimestamps = mutableListOf<Long>()
     private var lastCountedAt = 0L
     private var previousMagnitude = 0f
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val shakeResetRunnable = Runnable {
+        recentShakeTimestamps.clear()
+        publishShakeProgress(0)
+    }
 
     companion object {
         const val CHANNEL_ID = "sos_shake_monitor"
@@ -148,6 +155,7 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
             locationManager?.removeUpdates(this)
         } catch (_: Exception) {
         }
+        mainHandler.removeCallbacksAndMessages(null)
         isRunning = false
         super.onDestroy()
     }
@@ -256,9 +264,23 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
         val now = System.currentTimeMillis()
         if (now - lastCountedAt < cooldownMs) return
         lastCountedAt = now
+        if (recentShakeTimestamps.isNotEmpty() && now - recentShakeTimestamps.first() > windowMs) {
+            recentShakeTimestamps.clear()
+        }
         recentShakeTimestamps.add(now)
-        recentShakeTimestamps.removeAll { it < now - windowMs }
         val count = recentShakeTimestamps.size
+        publishShakeProgress(count)
+        mainHandler.removeCallbacks(shakeResetRunnable)
+        if (count >= requiredShakeCount) {
+            recentShakeTimestamps.clear()
+            sendSOS("shake")
+        } else {
+            val remaining = windowMs - (now - recentShakeTimestamps.first())
+            mainHandler.postDelayed(shakeResetRunnable, remaining.coerceAtLeast(50L))
+        }
+    }
+
+    private fun publishShakeProgress(count: Int) {
         sendBroadcast(
             Intent(ACTION_SHAKE_PROGRESS).apply {
                 setPackage(packageName)
@@ -266,10 +288,6 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
                 putExtra("needed", requiredShakeCount)
             }
         )
-        if (count >= requiredShakeCount) {
-            recentShakeTimestamps.clear()
-            sendSOS("shake")
-        }
     }
 
     private fun sendSOS(trigger: String) {
@@ -315,6 +333,12 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
                     missionActive = true
                     maybeSendEmergencySms(latitude, longitude)
                 }
+                val stamp = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                    .format(java.util.Date())
+                Prefs.addSosEvent(
+                    this,
+                    "$stamp  $trigger  ${if (ok) "sent" else "failed"}"
+                )
                 sendBroadcast(
                     Intent(ACTION_SOS_RESULT).apply {
                         setPackage(packageName)
@@ -342,8 +366,8 @@ class ShakeForegroundService : Service(), SensorEventListener, LocationListener 
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.requestMethod = "POST"
         connection.setRequestProperty("Content-Type", "application/json")
-        connection.connectTimeout = 6000
-        connection.readTimeout = 6000
+        connection.connectTimeout = 12000
+        connection.readTimeout = 12000
         connection.doOutput = true
         connection.outputStream.use { it.write(body.toString().toByteArray()) }
         val code = connection.responseCode

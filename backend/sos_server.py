@@ -134,11 +134,38 @@ def _groq_configured():
     return bool(key) and "your_groq" not in key.lower() and "xxxx" not in key
 
 
-def _call_groq(messages):
-    key = (os.environ.get("GROQ_API_KEY") or "").strip()
-    if not _groq_configured():
-        return None
-    model = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-20b"
+_GROQ_MODEL_CACHED = None
+_GROQ_SKIP = ("whisper", "tts", "guard", "embed", "moderation", "prompt-guard")
+
+
+def _groq_chat_rank(model_id):
+    name = (model_id or "").lower()
+    if "llama" in name and "instant" in name:
+        return 0
+    if "llama-3.3" in name or "llama3.3" in name:
+        return 1
+    if "llama" in name:
+        return 2
+    if "gpt-oss" in name or "reasoning" in name:
+        return 8
+    return 5
+
+
+def _list_groq_chat_models(key):
+    request_obj = urllib.request.Request(
+        "https://api.groq.com/openai/v1/models",
+        headers={"Authorization": "Bearer " + key},
+        method="GET",
+    )
+    with urllib.request.urlopen(request_obj, timeout=10) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    ids = [item.get("id") for item in (data.get("data") or []) if item.get("id")]
+    chat = [item for item in ids if not any(skip in item.lower() for skip in _GROQ_SKIP)]
+    chat.sort(key=_groq_chat_rank)
+    return chat[:8]
+
+
+def _request_groq(key, model, messages):
     payload = json.dumps({
         "model": model,
         "messages": messages,
@@ -156,9 +183,58 @@ def _call_groq(messages):
     )
     with urllib.request.urlopen(request_obj, timeout=25) as response:
         data = json.loads(response.read().decode("utf-8"))
-    text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-    text = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.I).strip()
-    return text
+    message = ((data.get("choices") or [{}])[0].get("message") or {})
+    text = message.get("content") or ""
+    if not isinstance(text, str):
+        text = ""
+    return re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.I).strip() or None
+
+
+def _call_groq(messages):
+    global _GROQ_MODEL_CACHED
+    key = (os.environ.get("GROQ_API_KEY") or "").strip()
+    if not _groq_configured():
+        return None
+    candidates = []
+    for item in (_GROQ_MODEL_CACHED, os.environ.get("GROQ_MODEL"), "llama-3.3-70b-versatile", "openai/gpt-oss-20b"):
+        name = (item or "").strip()
+        if name and name not in candidates:
+            candidates.append(name)
+    fetched = False
+    index = 0
+    while index < len(candidates):
+        model = candidates[index]
+        index += 1
+        try:
+            text = _request_groq(key, model, messages)
+            if text:
+                _GROQ_MODEL_CACHED = model
+                return text
+            if not fetched:
+                fetched = True
+                try:
+                    for live in _list_groq_chat_models(key):
+                        if live not in candidates:
+                            candidates.append(live)
+                except Exception as list_exc:
+                    print(f"[sos] groq model list failed: {list_exc}")
+        except urllib.error.HTTPError as exc:
+            print(f"[sos] groq {model} HTTP {exc.code}")
+            if exc.code == 429:
+                raise
+            if exc.code in (401, 403):
+                return None
+            if exc.code == 404 and not fetched:
+                fetched = True
+                try:
+                    for live in _list_groq_chat_models(key):
+                        if live not in candidates:
+                            candidates.append(live)
+                except Exception as list_exc:
+                    print(f"[sos] groq model list failed: {list_exc}")
+        except Exception as exc:
+            print(f"[sos] groq {model} failed: {exc}")
+    return None
 
 
 def _is_urgent(text):
